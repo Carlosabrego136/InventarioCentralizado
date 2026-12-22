@@ -93,11 +93,13 @@ export default function Finanzas() {
 <style>
   @page { size: 80mm auto; margin: 2mm; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body { width: 72mm; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 14px; color: #000; line-height: 1.3; }
+  /* Sin ancho fijo: se usa el ancho real que la impresora deja imprimir (igual que el ticket del POS). */
+  html, body { width: 100%; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 14px; color: #000; line-height: 1.3; -webkit-text-stroke: 0.35px #000; }
   .fecha { text-align: center; font-size: 15px; padding: 4px 0 8px; border-bottom: 2px dashed #000; margin-bottom: 8px; }
-  .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; }
-  .fila .v { white-space: nowrap; }
+  /* Si nombre y monto no caben en un renglón, el monto baja y se alinea a la derecha: nunca se corta. */
+  .fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 8px; padding: 5px 0; }
+  .fila .v { margin-left: auto; white-space: nowrap; }
   .fila.total { border-top: 2px solid #000; margin-top: 6px; padding-top: 9px; font-size: 17px; }
 </style></head><body>
   <div class="fecha">${esc(fecha)}</div>
