@@ -21,6 +21,7 @@ export default function Finanzas() {
   const [desde, setDesde] = useState(hace30diasISO());
   const [hasta, setHasta] = useState(hoyISO());
   const [data, setData] = useState(null);
+  const [rangoUsado, setRangoUsado] = useState({ desde: hace30diasISO(), hasta: hoyISO() });
   const [loading, setLoading] = useState(true);
 
   const [gastos, setGastos] = useState([]);
@@ -37,8 +38,10 @@ export default function Finanzas() {
     if (sedeId) params.set('sedeId', sedeId);
     params.set('desde', desde);
     params.set('hasta', hasta);
+    const rango = { desde, hasta };
     fetch(`/api/finanzas?${params.toString()}`).then((r) => r.json()).then((d) => {
       setData(d);
+      setRangoUsado(rango);
       setLoading(false);
     });
     fetch(`/api/gastos?${params.toString()}`).then((r) => r.json()).then(setGastos);
@@ -74,6 +77,46 @@ export default function Finanzas() {
   }
 
   const t = data?.totales;
+
+  // Ticket de 80 mm con el resumen: fecha (o rango) + Ingresos, Costo de venta, Gastos y Ganancia neta.
+  // Usa los números que están en pantalla y el rango con el que se calcularon.
+  function imprimirTicket() {
+    if (!t) return;
+    const dinero = (n) => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`;
+    const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const fecha = rangoUsado.desde === rangoUsado.hasta
+      ? fechaCorta(rangoUsado.desde)
+      : `${fechaCorta(rangoUsado.desde)} al ${fechaCorta(rangoUsado.hasta)}`;
+    const fila = (nombre, valor, extra = '') =>
+      `<div class="fila ${extra}"><span>${esc(nombre)}</span><span class="v">${esc(valor)}</span></div>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title> </title>
+<style>
+  @page { size: 80mm auto; margin: 2mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { width: 72mm; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 14px; color: #000; line-height: 1.3; }
+  .fecha { text-align: center; font-size: 15px; padding: 4px 0 8px; border-bottom: 2px dashed #000; margin-bottom: 8px; }
+  .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; }
+  .fila .v { white-space: nowrap; }
+  .fila.total { border-top: 2px solid #000; margin-top: 6px; padding-top: 9px; font-size: 17px; }
+</style></head><body>
+  <div class="fecha">${esc(fecha)}</div>
+  ${fila('Ingresos', dinero(t.ingresos))}
+  ${fila('Costo de venta', dinero(t.costo))}
+  ${fila('Gastos', dinero(t.gastos))}
+  ${fila('Ganancia neta', dinero(t.ganancia), 'total')}
+</body></html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open(); doc.write(html); doc.close();
+    const limpiar = () => setTimeout(() => { if (iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 1500);
+    setTimeout(() => {
+      try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } finally { limpiar(); }
+    }, 250);
+  }
 
   function exportarFinanzasCSV() {
     if (!data?.serie) return;
@@ -116,6 +159,7 @@ export default function Finanzas() {
             <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </div>
           <button className="btn" onClick={buscar}>Calcular</button>
+          <button className="btn secondary" onClick={imprimirTicket} disabled={loading || !t}>Imprimir ticket</button>
         </div>
         <div className="help-box">
           <strong>Ingresos</strong>: lo que entró por ventas en el rango elegido.<br/>
